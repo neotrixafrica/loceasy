@@ -14,7 +14,7 @@ export function Footer() {
   }
 
   return (
-    <footer className="hidden md:block bg-primary text-primary-foreground mt-auto">
+    <footer className="hidden md:block bg-primary text-primary-foreground mt-auto rounded-t-3xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-12 text-center md:text-left">
           <div className="md:col-span-1">

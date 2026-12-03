@@ -97,13 +97,14 @@ export function ListingCard({ listing }: { listing: Listing }) {
       onClick={handleClick}
       className="group cursor-pointer"
     >
-      <div className="relative aspect-[20/19] w-full overflow-hidden rounded-xl bg-muted shadow-sm transition-shadow duration-300 group-hover:shadow-xl">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-muted shadow-sm transition-shadow duration-300 group-hover:shadow-2xl ring-1 ring-border/60">
         {image && !imageError ? (
           <img
             src={image}
             alt={listing.title}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
             onError={() => setImageError(true)}
+            loading="lazy"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-muted">
@@ -148,9 +149,9 @@ export function ListingCard({ listing }: { listing: Listing }) {
         )}
       </div>
 
-      <div className="mt-3 space-y-1">
+      <div className="mt-3 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display line-clamp-1 text-sm font-semibold text-foreground">
+          <h3 className="font-display line-clamp-1 text-[0.95rem] font-semibold text-foreground">
             {listing.title}
           </h3>
           {listing.averageRating && listing.averageRating > 0 && (
@@ -172,7 +173,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
           {label}
         </p>
 
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-[0.95rem] font-semibold text-foreground">
           {listing.price.toLocaleString()} FCFA
           <span className="font-normal text-muted-foreground"> / mois</span>
         </p>

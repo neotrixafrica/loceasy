@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { t } from '@/lib/translations';
 import { useRouter, usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { Menu, Search, Globe, User, Bell, Plus } from 'lucide-react';
+import { Menu, Search, Globe, User, Bell, Plus, Home, Heart, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/shared/Logo';
 import type { Lang } from '@/types';
@@ -54,15 +54,15 @@ export function Header() {
     <header
       className={cn(
         'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
-        scrolled || pathname !== '/' ? 'bg-background/95 backdrop-blur-sm border-b shadow-sm' : 'bg-transparent'
+        scrolled || pathname !== '/' ? 'bg-background/90 backdrop-blur-md border-b border-border/70 shadow-sm' : 'bg-transparent'
       )}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[4.5rem] flex items-center justify-between gap-4">
         <Logo />
 
         <button
           onClick={() => router.push('/search')}
-          className="hidden sm:flex items-center gap-3 bg-white border border-border rounded-full shadow-sm hover:shadow-md transition-shadow py-2.5 pl-6 pr-2 text-sm"
+          className="hidden sm:flex items-center gap-3 bg-card border border-border rounded-full shadow-sm hover:shadow-md transition-shadow py-2.5 pl-6 pr-2 text-sm"
         >
           <span className="font-medium text-foreground">{t('search.title', lang)}</span>
           <span className="w-px h-5 bg-border" />
@@ -90,7 +90,7 @@ export function Header() {
               <Globe className="w-4 h-4" />
             </button>
             {showLangs && (
-              <div className="absolute right-0 top-full mt-2 bg-popover border rounded-xl shadow-xl py-2 min-w-[160px]">
+              <div className="absolute right-0 top-full mt-2 bg-popover border border-border/80 rounded-2xl shadow-2xl py-2 min-w-[160px]">
                 {(Object.keys(LANGS) as Lang[]).map((l) => (
                   <button
                     key={l}
@@ -130,7 +130,7 @@ export function Header() {
           </button>
 
           {showMenu && (
-            <div className="absolute right-4 top-16 bg-popover border rounded-xl shadow-xl py-2 min-w-[220px]">
+            <div className="absolute right-4 top-16 bg-popover border border-border/80 rounded-2xl shadow-2xl py-2 min-w-[220px]">
               {currentUser ? (
                 <>
                   <MenuItem onClick={() => { setShowMenu(false); router.push('/profile'); }}>{t('nav.profile', lang)}</MenuItem>
@@ -163,7 +163,7 @@ function MenuItem({ onClick, children, className }: { onClick: () => void; child
   return (
     <button
       onClick={onClick}
-      className={cn('w-full text-left px-4 py-3 text-sm hover:bg-accent transition-colors', className)}
+      className={cn('w-full text-left px-4 py-3 text-sm hover:bg-muted transition-colors', className)}
     >
       {children}
     </button>
@@ -182,31 +182,36 @@ export function BottomNav() {
   }
 
   const tabs = [
-    { href: '/', icon: '●', label: t('nav.home', lang) },
-    { href: '/favorites', icon: '♥', label: t('nav.favorites', lang) },
-    { href: '/messages', icon: '✉', label: t('nav.messages', lang) },
-    { href: '/profile', icon: '☺', label: t('nav.profile', lang) },
+    { href: '/', icon: Home, label: t('nav.home', lang) },
+    { href: '/favorites', icon: Heart, label: t('nav.favorites', lang) },
+    { href: '/messages', icon: MessageCircle, label: t('nav.messages', lang) },
+    { href: '/profile', icon: User, label: t('nav.profile', lang) },
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-background border-t safe-area-pb">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-background/95 backdrop-blur-md border-t border-border/70 safe-area-pb">
       <div className="flex items-center justify-around h-16 px-2">
-        {tabs.map((tab) => (
-          <button
-            key={tab.href}
-            onClick={() => router.push(currentUser || tab.href === '/' ? tab.href : '/login')}
-            className={cn(
-              'flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px]',
-              pathname === tab.href ? 'text-primary' : 'text-muted-foreground'
-            )}
-          >
-            <span className="text-xl leading-none">{tab.icon}</span>
-            <span>{tab.label}</span>
-            {tab.href === '/messages' && unread > 0 && (
-              <span className="absolute top-2 right-[25%] w-2 h-2 bg-destructive rounded-full" />
-            )}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = pathname === tab.href;
+          return (
+            <button
+              key={tab.href}
+              onClick={() => router.push(currentUser || tab.href === '/' ? tab.href : '/login')}
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 flex-1 h-full text-[10px] font-medium',
+                active ? 'text-primary' : 'text-muted-foreground'
+              )}
+            >
+              {active && <span className="absolute top-1.5 h-1 w-1 rounded-full bg-primary" />}
+              <Icon className={cn('w-5 h-5', active && 'stroke-[2.2]')} />
+              <span>{tab.label}</span>
+              {tab.href === '/messages' && unread > 0 && (
+                <span className="absolute top-2 right-[25%] w-2 h-2 bg-destructive rounded-full" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

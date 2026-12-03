@@ -53,7 +53,7 @@ export function HomePage() {
   return (
     <div className="flex-1 bg-background">
       {/* Hero */}
-      <section className="relative h-[460px] w-full overflow-hidden md:h-[580px]">
+      <section className="relative h-[500px] w-full overflow-hidden md:h-[620px]">
         <img
           src={HERO_IMAGE}
           alt="Intérieur chaleureux"
@@ -62,10 +62,10 @@ export function HomePage() {
             (e.target as HTMLImageElement).style.display = 'none';
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-foreground/70 via-foreground/30 to-foreground/70" />
+        <div className="absolute inset-0 bg-gradient-to-b from-foreground/80 via-foreground/35 to-foreground/80" />
 
         <div className="relative z-10 flex h-full flex-col items-center justify-center px-4 text-center">
-          <h1 className="font-display max-w-2xl text-4xl font-extrabold text-white md:text-6xl leading-tight">
+          <h1 className="font-display max-w-2xl text-4xl font-extrabold text-white sm:text-5xl md:text-6xl leading-[1.05] tracking-tight">
             {t('hero.title', lang)}
           </h1>
           <p className="mt-4 max-w-lg text-base text-white/90 md:text-lg font-medium">
@@ -73,7 +73,7 @@ export function HomePage() {
           </p>
 
           {/* Floating search */}
-          <div className="mt-8 w-full max-w-2xl rounded-full bg-white/95 p-1.5 shadow-2xl backdrop-blur-sm">
+          <div className="mt-8 w-full max-w-2xl rounded-2xl md:rounded-full bg-card/95 p-1.5 shadow-2xl backdrop-blur-sm">
             <div className="flex items-center gap-2 pr-2">
               <div className="flex flex-1 items-center gap-2 pl-4">
                 <Search className="h-4 w-4 text-muted-foreground" />
