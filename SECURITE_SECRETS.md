@@ -65,7 +65,7 @@ DATABASE_URL=postgresql://votre_user:votre_password@ep-xxx-pooler.c-6.eu-central
 
 Pour l'upload d'images, vous aurez besoin d'un compte Cloudinary :
 
-1. Créez un compte gratuit sur https://cloudinary.com
+1. Utilisez Neon Object Storage (inclus dans votre projet Neon) ou un compte gratuit sur https://cloudinary.com
 2. Allez sur le Dashboard
 3. Copiez les informations :
    - Cloud name

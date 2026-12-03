@@ -7,6 +7,13 @@ import { formatTogoPhone } from '@/lib/kagopay';
 
 export async function POST(request: NextRequest) {
   try {
+    if (!process.env.SMS_API_URL || !process.env.SMS_API_KEY) {
+      return NextResponse.json(
+        { error: 'La vérification par SMS n’est pas encore disponible. Utilisez la vérification d’identité.' },
+        { status: 503 }
+      );
+    }
+
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

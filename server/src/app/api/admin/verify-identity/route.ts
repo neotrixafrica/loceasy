@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/session';
+import { isAdmin } from '@/lib/admin';
 
 export async function POST(req: NextRequest) {
   try {
     const currentUser = await getCurrentUser();
-    if (!currentUser) {
+    if (!currentUser || !isAdmin(currentUser)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
-    // Check if user is admin (you can add an admin role check here)
-    // For now, we'll skip this check
 
     const { userId, status, rejectionReason } = await req.json();
 
@@ -51,8 +49,8 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await verifySession(req);
-    if (!session) {
+    const currentUser = await getCurrentUser();
+    if (!currentUser || !isAdmin(currentUser)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

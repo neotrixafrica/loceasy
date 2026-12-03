@@ -18,10 +18,12 @@ DATABASE_URL=postgresql://user:password@host:5432/loceasy
 # JWT Authentication (IMPORTANT: Use a strong random string in production)
 JWT_SECRET=your-super-secret-jwt-key-min-32-chars
 
-# Cloudinary (Image Upload)
-CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
-CLOUDINARY_API_KEY=your-cloudinary-api-key
-CLOUDINARY_API_SECRET=your-cloudinary-api-secret
+# Stockage des images (Neon Object Storage, S3 compatible)
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_ENDPOINT_URL_S3=
+AWS_REGION=eu-central-1
+S3_BUCKET=loceasy-images
 
 # Payment Mode
 # Set to 'demo' for simulated payments (accepts any 4-6 digit code)

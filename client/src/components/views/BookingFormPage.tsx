@@ -57,14 +57,14 @@ export function BookingFormPage({ listingId }: { listingId?: string }) {
 
     setLoading(true);
     try {
-      await api.bookings.create({
+      const booking = await api.bookings.create({
         listingId: listing.id,
         startDate,
         endDate,
         message,
       });
       toast.success(t('booking.created', lang));
-      router.push('/profile');
+      router.push(`/payment/${booking.id}`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : t('common.error', lang);
       toast.error(msg);

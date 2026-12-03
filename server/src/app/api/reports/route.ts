@@ -56,15 +56,15 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await verifySession(req);
-    if (!session) {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // Get user's reports
     const reports = await db.report.findMany({
       where: {
-        reporterId: session.userId,
+        reporterId: currentUser.id,
       },
       include: {
         targetUser: {

@@ -220,7 +220,7 @@ describe('booking to sandbox payment flow', () => {
     expect(payment).toMatchObject({ amount: 2000, currency: 'XOF', status: 'pending', operator: 'yas' });
     expect(mocks.state.paymentLink.status).toBe('pending');
     expect(paymentFetch).toHaveBeenCalledTimes(1);
-    expect(paymentFetch.mock.calls[0][0]).toBe('https://sandbox.kagoservices.com/api/v1/initiate.php');
+    expect(paymentFetch.mock.calls[0][0]).toBe('https://kagoservices.com/api/v1/initiate.php');
     expect(JSON.parse(String(paymentFetch.mock.calls[0][1].body))).toMatchObject({
       phone: '22890000000',
       amount: 2000,

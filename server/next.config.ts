@@ -34,8 +34,8 @@ const nextConfig: NextConfig = {
           {
             key: 'Content-Security-Policy',
             value: process.env.NODE_ENV === 'production'
-              ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://res.cloudinary.com blob:; font-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self';"
-              : "default-src 'self' 'unsafe-eval' 'unsafe-inline'; img-src 'self' data: https://res.cloudinary.com blob:; connect-src 'self';"
+              ? "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self';"
+              : "default-src 'self' 'unsafe-eval' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self';"
           }
         ],
       },

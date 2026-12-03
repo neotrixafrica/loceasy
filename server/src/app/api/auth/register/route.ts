@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { hashPassword } from '@/lib/auth';
+import { hashPassword, signToken } from '@/lib/auth';
+import { cookies } from 'next/headers';
 import { registerSchema } from '@/lib/validation';
 
 export async function POST(request: NextRequest) {
@@ -38,6 +39,22 @@ export async function POST(request: NextRequest) {
     });
 
     const { password: _, ...safeUser } = user;
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role as string,
+    });
+    const cookieStore = await cookies();
+    cookieStore.set('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7,
+      path: '/',
+      domain: process.env.NODE_ENV === 'development' ? 'localhost' : undefined,
+    });
+
     return NextResponse.json(safeUser, { status: 201 });
   } catch (error) {
     return NextResponse.json(

@@ -7,6 +7,7 @@ import { z } from 'zod';
 const initiateSchema = z.object({
   bookingId: z.string().cuid(),
   phone: z.string().trim().min(8).max(16).optional(),
+  operator: z.enum(['yas', 'moov']).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const { bookingId, phone } = parsed.data;
+    const { bookingId, phone, operator } = parsed.data;
 
     // Récupérer la réservation
     const booking = await db.booking.findUnique({
@@ -174,13 +175,18 @@ export async function POST(request: NextRequest) {
         amount,
         description: `LocEasy - ${booking.listing.title}`,
         reference,
+        operator,
       });
     } catch (error) {
       await db.paymentLink.updateMany({
         where: { id: paymentLinkId, feexpayId: reference, status: 'pending' },
         data: { status: 'failed' },
       });
-      throw error;
+      console.error('KagoPay initiate error:', error);
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : 'Le paiement n’a pas pu être initié' },
+        { status: 502 }
+      );
     }
 
     if (kagoPayResponse.status === 'failed') {
@@ -190,11 +196,21 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // KagoPay may return its own transaction reference. Persist it so the
+    // status polling and the webhook can resolve the booking.
+    const providerReference = kagoPayResponse.reference || reference;
+    if (providerReference !== reference) {
+      await db.paymentLink.updateMany({
+        where: { id: paymentLinkId, feexpayId: reference },
+        data: { feexpayId: providerReference },
+      });
+    }
+
     return NextResponse.json({
       paymentLinkId,
       amount,
       currency: 'XOF',
-      reference,
+      reference: providerReference,
       status: kagoPayResponse.status,
       operator: kagoPayResponse.operator,
       message: kagoPayResponse.message || 'Confirmez la demande de paiement sur votre téléphone.',

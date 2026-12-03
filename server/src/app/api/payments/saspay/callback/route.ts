@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { verifySasPayWebhook } from '@/lib/saspay';
+import { fulfillPaidReference, markPaymentFailed } from '@/lib/kagopay-fulfillment';
+
+interface SasPayWebhookData {
+  id?: string;
+  status?: string;
+  amount?: string | number;
+  net_amount?: string | number;
+  network?: string;
+  msisdn?: string;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const rawBody = await request.text();
+    const valid = verifySasPayWebhook(
+      rawBody,
+      request.headers.get('x-webhook-signature'),
+      request.headers.get('x-webhook-timestamp')
+    );
+    if (!valid) {
+      return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
+    }
+
+    const payload = JSON.parse(rawBody) as {
+      event?: string;
+      data?: SasPayWebhookData;
+    };
+    const event = payload.event || '';
+    const data = payload.data;
+    if (!data?.id) {
+      return NextResponse.json({ error: 'Missing payment id' }, { status: 400 });
+    }
+
+    const paymentLink = await db.paymentLink.findFirst({
+      where: { feexpayId: data.id },
+    });
+    if (!paymentLink) {
+      // Acknowledge so SasPay does not retry forever for a payment we do not
+      // know about (for example a payment created in another environment).
+      console.warn('SasPay webhook: payment link not found', data.id);
+      return NextResponse.json({ received: true, ignored: true });
+    }
+
+    if (event === 'transaction.success' || data.status === 'SUCCESS') {
+      const receivedAmount = Number(data.amount ?? data.net_amount);
+      if (!Number.isFinite(receivedAmount) || receivedAmount !== paymentLink.amount) {
+        return NextResponse.json({ error: 'Payment amount mismatch' }, { status: 409 });
+      }
+
+      const operator = data.network === 'togocel' ? 'yas' : 'moov';
+      const result = await fulfillPaidReference(data.id, {
+        operator,
+        phone: data.msisdn,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      return NextResponse.json({ received: true, processed: true });
+    }
+
+    if (
+      event === 'transaction.failed' ||
+      event === 'transaction.cancelled' ||
+      data.status === 'FAILED' ||
+      data.status === 'CANCELLED'
+    ) {
+      await markPaymentFailed(data.id);
+      return NextResponse.json({ received: true, processed: true });
+    }
+
+    return NextResponse.json({ received: true, ignored: true });
+  } catch (error) {
+    console.error('Error processing SasPay webhook:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

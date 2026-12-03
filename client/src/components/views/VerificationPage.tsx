@@ -12,14 +12,16 @@ import { toast } from 'sonner';
 import { ShieldCheck, Smartphone, Upload, CheckCircle2, Clock, XCircle, FileImage, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+const SMS_ENABLED = process.env.NEXT_PUBLIC_SMS_ENABLED === 'true';
+
 const STEPS = [
-  { id: 1, title: 'Téléphone' },
+  ...(SMS_ENABLED ? [{ id: 1, title: 'Téléphone' }] : []),
   { id: 2, title: 'Identité' },
 ];
 
 export function VerificationPage() {
   const { lang, currentUser } = useAppStore();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(SMS_ENABLED ? 1 : 2);
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -364,11 +366,13 @@ export function VerificationPage() {
                   </div>
                 )}
 
-                <div className="flex justify-between">
-                  <Button variant="outline" onClick={() => setStep(1)}>
-                    Retour
-                  </Button>
-                </div>
+                {SMS_ENABLED && (
+                  <div className="flex justify-between">
+                    <Button variant="outline" onClick={() => setStep(1)}>
+                      Retour
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

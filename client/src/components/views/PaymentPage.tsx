@@ -20,7 +20,9 @@ const METHODS: { id: PaymentMethod; label: string; color: string }[] = [
   { id: 'orange_money', label: 'Orange Money', color: 'bg-orange-500' },
 ];
 
-type PaymentMode = 'demo' | 'kagopay' | 'unavailable';
+const KAGOPAY_METHODS = METHODS.filter((m) => m.id === 'flooz' || m.id === 'tmoney');
+
+type PaymentMode = 'demo' | 'kagopay' | 'saspay' | 'unavailable';
 type Step = 'form' | 'verify' | 'pending';
 
 interface KagoPayLink {
@@ -83,9 +85,17 @@ export function PaymentPage({ params }: { params: Promise<{ bookingId: string }>
           setStep('verify');
         }
 
-        if (modeData.mode === 'kagopay' && found.status === 'accepted' && found.paymentStatus !== 'paid') {
+        if (
+          (modeData.mode === 'kagopay' || modeData.mode === 'saspay') &&
+          found.status === 'accepted' &&
+          found.paymentStatus !== 'paid'
+        ) {
+          const endpoint =
+            modeData.mode === 'saspay'
+              ? '/api/payments/saspay/initiate'
+              : '/api/payments/kagopay/initiate';
           const existing = await apiGet<{ paymentLink: KagoPayLink | null }>(
-            `/api/payments/kagopay/initiate?bookingId=${encodeURIComponent(bookingId)}`
+            `${endpoint}?bookingId=${encodeURIComponent(bookingId)}`
           );
           const link = existing.paymentLink;
           if (mounted && link?.reference && (link.status === 'pending' || link.status === 'paid')) {
@@ -121,6 +131,28 @@ export function PaymentPage({ params }: { params: Promise<{ bookingId: string }>
 
     setLoading(true);
     try {
+      if (paymentMode === 'saspay') {
+        const result = await apiPost<{
+          reference: string;
+          status: KagoPayStatus['status'];
+          checkoutUrl?: string;
+          message?: string;
+        }>('/api/payments/saspay/initiate', {
+          bookingId: booking.id,
+          phone,
+          operator: method === 'tmoney' ? 'yas' : 'moov',
+        });
+        setReference(result.reference);
+        setProviderStatus(result.status);
+        if (result.checkoutUrl) {
+          window.location.href = result.checkoutUrl;
+          return;
+        }
+        setStep('pending');
+        toast.success(result.message || t('payment.initiated', lang));
+        return;
+      }
+
       if (paymentMode === 'kagopay') {
         const result = await apiPost<{
           reference: string;
@@ -129,6 +161,7 @@ export function PaymentPage({ params }: { params: Promise<{ bookingId: string }>
         }>('/api/payments/kagopay/initiate', {
           bookingId: booking.id,
           phone,
+          operator: method === 'tmoney' ? 'yas' : 'moov',
         });
         setReference(result.reference);
         setProviderStatus(result.status);
@@ -165,9 +198,11 @@ export function PaymentPage({ params }: { params: Promise<{ bookingId: string }>
 
     setLoading(true);
     try {
-      const status = await apiGet<KagoPayStatus>(
-        `/api/payments/kagopay/status?reference=${encodeURIComponent(reference)}`
-      );
+      const statusEndpoint =
+        paymentMode === 'saspay'
+          ? `/api/payments/saspay/status?reference=${encodeURIComponent(reference)}`
+          : `/api/payments/kagopay/status?reference=${encodeURIComponent(reference)}`;
+      const status = await apiGet<KagoPayStatus>(statusEndpoint);
       setProviderStatus(status.status);
 
       if (status.status === 'success') {
@@ -322,11 +357,15 @@ export function PaymentPage({ params }: { params: Promise<{ bookingId: string }>
         </div>
       ) : step === 'form' ? (
         <form onSubmit={handleInitiate} className="space-y-5">
-          {paymentMode === 'demo' ? (
+          {paymentMode === 'demo' || paymentMode === 'kagopay' || paymentMode === 'saspay' ? (
             <div>
-              <label className="text-sm font-medium mb-2 block">{t('payment.method', lang)}</label>
+              <label className="text-sm font-medium mb-2 block">
+                {paymentMode === 'kagopay' || paymentMode === 'saspay'
+                  ? 'Opérateur Mobile Money'
+                  : t('payment.method', lang)}
+              </label>
               <div className="grid grid-cols-2 gap-3">
-                {METHODS.map((m) => (
+                {(paymentMode === 'demo' ? METHODS : KAGOPAY_METHODS).map((m) => (
                   <button
                     key={m.id}
                     type="button"

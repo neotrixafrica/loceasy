@@ -55,7 +55,6 @@ dev.log
 dev.out.log
 test
 prompt
-package-lock.json
 
 # prisma
 

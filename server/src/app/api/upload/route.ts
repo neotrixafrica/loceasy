@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { v2 as cloudinary } from 'cloudinary';
-import { Readable } from 'stream';
+import { randomUUID } from 'crypto';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 import { getCurrentUser } from '@/lib/session';
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+const BUCKET = process.env.S3_BUCKET || 'loceasy-images';
+const s3 = new S3Client({ forcePathStyle: true });
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -25,22 +22,25 @@ const MAX_WIDTH = 1920;
 const MAX_HEIGHT = 1920;
 const WEBP_QUALITY = 85;
 
-function uploadToCloudinary(buffer: Buffer, filename: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: 'loceasy',
-        resource_type: 'image',
-        filename,
-      },
-      (error, result) => {
-        if (error) reject(error);
-        else if (result?.secure_url) resolve(result.secure_url);
-        else reject(new Error('Cloudinary upload failed'));
-      }
-    );
-    Readable.from(buffer).pipe(uploadStream);
-  });
+async function uploadImage(buffer: Buffer): Promise<string> {
+  const endpoint = process.env.AWS_ENDPOINT_URL_S3;
+  if (!endpoint) {
+    throw new Error('Object storage is not configured (AWS_ENDPOINT_URL_S3 missing)');
+  }
+
+  const key = `listings/${new Date().toISOString().slice(0, 10)}/${randomUUID()}.webp`;
+
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: BUCKET,
+      Key: key,
+      Body: buffer,
+      ContentType: 'image/webp',
+      CacheControl: 'public, max-age=31536000, immutable',
+    })
+  );
+
+  return `${endpoint.replace(/\/$/, '')}/${BUCKET}/${key}`;
 }
 
 async function convertToWebp(buffer: Buffer, contentType: string): Promise<Buffer> {
@@ -89,8 +89,7 @@ export async function POST(request: NextRequest) {
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     const outputBuffer = await convertToWebp(inputBuffer, file.type);
-    const safeName = (file.name || 'image').split('.')[0] + '.webp';
-    const url = await uploadToCloudinary(outputBuffer, safeName);
+    const url = await uploadImage(outputBuffer);
 
     return NextResponse.json({ url });
   } catch (error) {

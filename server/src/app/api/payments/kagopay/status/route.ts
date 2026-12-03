@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/session';
 import { checkKagoPayStatus } from '@/lib/kagopay';
+import { fulfillPaidReference, markPaymentFailed } from '@/lib/kagopay-fulfillment';
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,12 +30,27 @@ export async function GET(request: NextRequest) {
     }
 
     const status = await checkKagoPayStatus(reference);
-    if (status.status === 'failed') {
-      await db.paymentLink.updateMany({
-        where: { id: paymentLink.id, feexpayId: reference, status: 'pending' },
-        data: { status: 'failed' },
+
+    if (status.status === 'success') {
+      if (typeof status.amount === 'number' && status.amount !== paymentLink.amount) {
+        return NextResponse.json({ error: 'Payment amount mismatch' }, { status: 409 });
+      }
+
+      const fulfillment = await fulfillPaidReference(reference, {
+        operator: status.operator,
+        phone: status.phone,
       });
+
+      if (!fulfillment.ok) {
+        return NextResponse.json({ error: fulfillment.error }, { status: fulfillment.status });
+      }
+      return NextResponse.json({ ...status, status: 'success', fulfilled: true });
     }
+
+    if (status.status === 'failed') {
+      await markPaymentFailed(reference);
+    }
+
     return NextResponse.json(status);
   } catch (error) {
     console.error('Error checking KagoPay status:', error);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/session';
 import { updateUserReputation, updateAllUsersReputation } from '@/lib/reputation';
+import { isAdmin } from '@/lib/admin';
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,13 +14,17 @@ export async function POST(req: NextRequest) {
     const { userId, updateAll } = await req.json();
 
     if (updateAll) {
-      // Update all users (admin only - you can add admin role check here)
+      if (!isAdmin(currentUser)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
       await updateAllUsersReputation();
       return NextResponse.json({ success: true, message: 'All users reputation updated' });
     }
 
-    if (userId) {
-      // Update specific user
+    if (userId && userId !== currentUser.id) {
+      if (!isAdmin(currentUser)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
       await updateUserReputation(userId);
       return NextResponse.json({ success: true, message: 'User reputation updated' });
     }
@@ -40,7 +45,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { userId } = new URL(req.url).searchParams;
+    const userId = new URL(req.url).searchParams.get('userId');
     const targetUserId = userId || currentUser.id;
 
     const user = await db.user.findUnique({
