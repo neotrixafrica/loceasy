@@ -19,12 +19,11 @@ function baseUrl(): string {
   if (process.env.SASPAY_BASE_URL) {
     return process.env.SASPAY_BASE_URL.replace(/\/$/, '');
   }
-  const sandbox =
-    process.env.SASPAY_MODE === 'sandbox' ||
-    (SASPAY_API_KEY ? SASPAY_API_KEY.startsWith('sk_test_') : false);
-  return sandbox
-    ? 'https://sandbox-api.saspay.me/api/v1'
-    : 'https://api.saspay.me/api/v1';
+  // Safe default: never hit the live API unless production is explicit.
+  const live = process.env.SASPAY_MODE === 'production';
+  return live
+    ? 'https://api.saspay.me/api/v1'
+    : 'https://sandbox-api.saspay.me/api/v1';
 }
 
 export type SasPayStatus = 'pending' | 'success' | 'failed';
