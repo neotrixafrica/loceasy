@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
-    if (!process.env.SASPAY_SECRET_KEY) {
+    if (!process.env.SASPAY_SECRET_KEY && !process.env.SASPAY_API_KEY) {
       return NextResponse.json(
         { error: 'SasPay credentials are not configured' },
         { status: 503 }

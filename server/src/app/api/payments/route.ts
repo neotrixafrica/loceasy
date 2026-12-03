@@ -12,7 +12,8 @@ const paymentSchema = z.object({
 export async function GET() {
   const mode = process.env.PAYMENT_MODE === 'demo'
     ? 'demo'
-    : process.env.PAYMENT_MODE === 'saspay' && process.env.SASPAY_SECRET_KEY
+    : process.env.PAYMENT_MODE === 'saspay' &&
+        (process.env.SASPAY_SECRET_KEY || process.env.SASPAY_API_KEY)
       ? 'saspay'
       : process.env.PAYMENT_MODE === 'kagopay' && process.env.KAGOPAY_API_KEY
         ? 'kagopay'
