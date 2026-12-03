@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { isAdmin } from '@/lib/admin';
 
 export async function GET() {
   try {
@@ -35,7 +36,7 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    return NextResponse.json(user);
+    return NextResponse.json({ ...user, isAdmin: isAdmin(user) });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 });
   }

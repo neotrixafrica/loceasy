@@ -139,6 +139,9 @@ export function Header() {
                   {currentUser.role === 'landlord' && (
                     <MenuItem onClick={() => { setShowMenu(false); router.push('/landlord-dashboard'); }}>{t('nav.dashboard', lang)}</MenuItem>
                   )}
+                  {currentUser.isAdmin && (
+                    <MenuItem onClick={() => { setShowMenu(false); router.push('/admin'); }}>Administration</MenuItem>
+                  )}
                   <hr className="my-1" />
                   <MenuItem onClick={handleLogout}>{t('profile.logout', lang)}</MenuItem>
                 </>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { verifyPassword, signToken } from '@/lib/auth';
+import { isAdmin } from '@/lib/admin';
 import { cookies } from 'next/headers';
 import { loginSchema } from '@/lib/validation';
 
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     });
 
     const { password: _, ...safeUser } = user;
-    return NextResponse.json(safeUser);
+    return NextResponse.json({ ...safeUser, isAdmin: isAdmin(user) });
   } catch (error) {
     return NextResponse.json(
       { error: 'Login failed' },

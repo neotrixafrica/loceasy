@@ -1,4 +1,4 @@
-import type { PaymentInput, PaymentVerifyInput, BookingInput, AppNotification } from '@/types';
+import type { PaymentInput, PaymentVerifyInput, BookingInput, AppNotification, AdminStats, AdminUser, AdminListing, AdminReport } from '@/types';
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -81,10 +81,10 @@ export async function apiUpload(file: File): Promise<string> {
 // Typed feature helpers
 export const api = {
   auth: {
-    login: (email: string, password: string) => apiPost<{ id: string; email: string; name: string; phone?: string | null; role: string; avatar?: string | null; verified: boolean; city?: string | null }>('/api/auth/login', { email, password }),
+    login: (email: string, password: string) => apiPost<{ id: string; email: string; name: string; phone?: string | null; role: string; avatar?: string | null; verified: boolean; city?: string | null; isAdmin?: boolean }>('/api/auth/login', { email, password }),
     logout: () => apiPost<unknown>('/api/auth/logout', {}),
     register: (data: { name: string; email: string; password: string; phone?: string; role: string }) => apiPost<unknown>('/api/auth/register', data),
-    me: () => apiGet<{ id: string; email: string; name: string; phone?: string | null; role: string; avatar?: string | null; verified: boolean; city?: string | null }>('/api/auth/me'),
+    me: () => apiGet<{ id: string; email: string; name: string; phone?: string | null; role: string; avatar?: string | null; verified: boolean; city?: string | null; isAdmin?: boolean }>('/api/auth/me'),
   },
   verification: {
     sendPhoneOtp: (phone: string) => apiPost<{ success: boolean; otp?: string }>('/api/auth/verify-phone/send', { phone }),
@@ -129,5 +129,27 @@ export const api = {
     markRead: (id: string) => apiPatch<unknown>(`/api/notifications/${id}`, {}),
     clear: () => apiDelete<unknown>('/api/notifications'),
     delete: (id: string) => apiDelete<unknown>(`/api/notifications/${id}`),
+  },
+  admin: {
+    stats: () => apiGet<AdminStats>('/api/admin/stats'),
+    users: (params?: { status?: string; search?: string }) => {
+      const search = new URLSearchParams();
+      if (params?.status) search.set('status', params.status);
+      if (params?.search) search.set('search', params.search);
+      return apiGet<{ users: AdminUser[] }>(`/api/admin/users?${search.toString()}`);
+    },
+    listings: (params?: { status?: string; search?: string }) => {
+      const search = new URLSearchParams();
+      if (params?.status) search.set('status', params.status);
+      if (params?.search) search.set('search', params.search);
+      return apiGet<{ listings: AdminListing[] }>(`/api/admin/listings?${search.toString()}`);
+    },
+    reports: () => apiGet<{ reports: AdminReport[] }>('/api/admin/reports'),
+    verifyIdentity: (userId: string, status: 'verified' | 'rejected', rejectionReason?: string) =>
+      apiPost<unknown>('/api/admin/verify-identity', { userId, status, rejectionReason }),
+    verifyListing: (listingId: string, verified: boolean) =>
+      apiPost<unknown>('/api/admin/verify-listing', { listingId, verified }),
+    reviewReport: (reportId: string, status: 'reviewed' | 'resolved' | 'dismissed', resolution?: string) =>
+      apiPost<unknown>('/api/admin/reports', { reportId, status, resolution }),
   },
 };

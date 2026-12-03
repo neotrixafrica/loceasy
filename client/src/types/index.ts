@@ -34,6 +34,7 @@ export interface User {
   responseRate?: number;
   responseTime?: number;
   badge?: string;
+  isAdmin?: boolean;
 }
 
 export interface Landlord {
@@ -177,4 +178,83 @@ export interface PaymentInput {
 export interface PaymentVerifyInput {
   paymentId: string;
   code: string;
+}
+
+export interface AdminStats {
+  users: { total: number; tenants: number; landlords: number; pendingVerification: number };
+  listings: { total: number; available: number; rented: number; pendingVerification: number };
+  bookings: { total: number; pending: number; paid: number };
+  payments: { count: number; revenue: number };
+  reports: { pending: number };
+  recentUsers: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    verified: boolean;
+    createdAt: string;
+  }>;
+  recentBookings: Array<{
+    id: string;
+    status: BookingStatus;
+    paymentStatus: PaymentStatus;
+    createdAt: string;
+    tenant: { name: string };
+    listing: { title: string };
+  }>;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  avatar: string | null;
+  verified: boolean;
+  verificationStatus: 'pending' | 'verified' | 'rejected';
+  verificationDoc: string | null;
+  verificationDocType: string | null;
+  verificationSubmittedAt: string | null;
+  verificationReviewedAt: string | null;
+  verificationRejectionReason: string | null;
+  city: string | null;
+  createdAt: string;
+  _count: { listings: number; bookings: number };
+}
+
+export interface AdminListing {
+  id: string;
+  title: string;
+  description: string;
+  price: number;
+  type: string;
+  city: string;
+  quartier: string | null;
+  images: string[];
+  status: string;
+  available: boolean;
+  verified: boolean;
+  verificationDate: string | null;
+  createdAt: string;
+  landlord: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    verified: boolean;
+  };
+}
+
+export interface AdminReport {
+  id: string;
+  type: 'user' | 'listing' | 'message';
+  reason: string;
+  description: string | null;
+  status: 'pending' | 'reviewed' | 'resolved' | 'dismissed';
+  createdAt: string;
+  reporter: { id: string; name: string; email: string };
+  targetUser: { id: string; name: string; email: string; phone: string | null } | null;
+  listing: { id: string; title: string; landlordId: string } | null;
+  message: { id: string; content: string; senderId: string } | null;
 }
