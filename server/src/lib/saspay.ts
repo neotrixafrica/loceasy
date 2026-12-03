@@ -37,6 +37,14 @@ export interface SasPayPayment {
   message?: string;
   amount?: number;
   phone?: string;
+  checkoutSession?: string;
+}
+
+export interface SasPayCheckoutSession {
+  id: string;
+  checkoutUrl: string;
+  status: SasPayStatus;
+  expiresAt?: string;
 }
 
 interface SasPayEnvelope<T> {
@@ -56,6 +64,16 @@ interface SasPayPaymentData {
   net_amount?: string | number;
   msisdn?: string;
   network?: string;
+  checkout_session?: string | null;
+}
+
+interface SasPayCheckoutData {
+  id?: string;
+  status?: string;
+  checkout_url?: string;
+  expires_at?: string | null;
+  transaction_id?: string | null;
+  transaction_status?: string | null;
 }
 
 function headers(idempotencyKey?: string): HeadersInit {
@@ -84,7 +102,8 @@ function normalizeStatus(value?: string): SasPayStatus {
     status === 'FAILED' ||
     status === 'CANCELLED' ||
     status === 'CANCELED' ||
-    status === 'REJECTED'
+    status === 'REJECTED' ||
+    status === 'EXPIRED'
   ) {
     return 'failed';
   }
@@ -159,6 +178,96 @@ export async function initiateSasPayPayment(input: {
 }
 
 /**
+ * Create a hosted checkout page.
+ *
+ * The hosted page lets the customer pick their own mobile money network and
+ * confirm the payment there. It is more reliable than a direct push when the
+ * operator cannot be determined from the phone prefix (number portability).
+ */
+export async function createSasPayCheckoutSession(input: {
+  amount: number;
+  description: string;
+  customer: { email: string; name: string; phone?: string };
+  returnUrl?: string;
+  metadata?: Record<string, string>;
+  expiresAt?: Date;
+}): Promise<SasPayCheckoutSession> {
+  const response = await fetch(`${baseUrl()}/checkout-sessions/`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({
+      amount: input.amount.toFixed(2),
+      currency: 'XOF',
+      country: 'TG',
+      description: input.description,
+      customer_email: input.customer.email,
+      customer_name: input.customer.name,
+      ...(input.customer.phone ? { customer_phone: input.customer.phone } : {}),
+      ...(input.metadata ? { metadata: input.metadata } : {}),
+      ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
+      ...(input.expiresAt ? { expires_at: input.expiresAt.toISOString() } : {}),
+    }),
+    cache: 'no-store',
+  });
+
+  const envelope = (await response.json().catch(() => ({
+    success: false,
+    code: response.status,
+  }))) as SasPayEnvelope<SasPayCheckoutData>;
+
+  if (
+    !response.ok ||
+    !envelope.success ||
+    !envelope.data?.id ||
+    !envelope.data.checkout_url
+  ) {
+    throw new Error(errorMessage(envelope, response.status));
+  }
+
+  const data = envelope.data;
+  return {
+    id: data.id!,
+    checkoutUrl: data.checkout_url!,
+    status: normalizeStatus(data.status),
+    expiresAt: data.expires_at || undefined,
+  };
+}
+
+/**
+ * Read the real status of a hosted checkout session from SasPay.
+ */
+export async function checkSasPayCheckoutStatus(sessionId: string): Promise<{
+  status: SasPayStatus;
+  transactionId?: string;
+  transactionStatus?: string;
+}> {
+  const response = await fetch(
+    `${baseUrl()}/checkout-sessions/${encodeURIComponent(sessionId)}/status/`,
+    {
+      method: 'GET',
+      headers: headers(),
+      cache: 'no-store',
+    }
+  );
+
+  const envelope = (await response.json().catch(() => ({
+    success: false,
+    code: response.status,
+  }))) as SasPayEnvelope<SasPayCheckoutData>;
+
+  if (!response.ok || !envelope.success || !envelope.data) {
+    throw new Error(errorMessage(envelope, response.status));
+  }
+
+  const data = envelope.data;
+  return {
+    status: normalizeStatus(data.transaction_status || data.status),
+    transactionId: data.transaction_id || undefined,
+    transactionStatus: data.transaction_status || undefined,
+  };
+}
+
+/**
  * Re-check the real status of a payment on SasPay's side.
  */
 export async function checkSasPayStatus(paymentId: string): Promise<SasPayPayment> {
@@ -191,6 +300,7 @@ export async function checkSasPayStatus(paymentId: string): Promise<SasPayPaymen
         ? Number(data.amount)
         : undefined,
     phone: data.msisdn,
+    checkoutSession: data.checkout_session || undefined,
   };
 }
 

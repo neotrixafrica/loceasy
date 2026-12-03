@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { verifySasPayWebhook } from '@/lib/saspay';
+import { checkSasPayStatus, verifySasPayWebhook } from '@/lib/saspay';
 import { fulfillPaidReference, markPaymentFailed } from '@/lib/kagopay-fulfillment';
 
 interface SasPayWebhookData {
@@ -61,9 +61,39 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing payment id' }, { status: 400 });
     }
 
-    const paymentLink = await db.paymentLink.findFirst({
+    let paymentLink = await db.paymentLink.findFirst({
       where: { feexpayId: data.id },
     });
+    let linkReference = data.id;
+
+    if (!paymentLink) {
+      // Hosted checkout links store `cs_<sessionId>` until the customer pays.
+      // Resolve the session so the transaction can still be matched.
+      try {
+        const transaction = await checkSasPayStatus(data.id);
+        const sessionId = transaction.checkoutSession;
+        if (sessionId) {
+          const sessionReference = `cs_${sessionId}`;
+          const sessionLink = await db.paymentLink.findFirst({
+            where: { feexpayId: sessionReference },
+          });
+          if (sessionLink) {
+            paymentLink = sessionLink;
+            linkReference = sessionReference;
+            if (event === 'transaction.success' || data.status === 'SUCCESS') {
+              await db.paymentLink.updateMany({
+                where: { id: sessionLink.id, feexpayId: sessionReference },
+                data: { feexpayId: data.id },
+              });
+              linkReference = data.id;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('SasPay webhook: could not resolve checkout session', error);
+      }
+    }
+
     if (!paymentLink) {
       // Acknowledge so SasPay does not retry forever for a payment we do not
       // know about (for example a payment created in another environment).
@@ -94,7 +124,7 @@ export async function POST(request: NextRequest) {
       data.status === 'FAILED' ||
       data.status === 'CANCELLED'
     ) {
-      await markPaymentFailed(data.id);
+      await markPaymentFailed(linkReference);
       return NextResponse.json({ received: true, processed: true });
     }
 

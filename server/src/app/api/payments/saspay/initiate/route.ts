@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/session';
 import {
+  createSasPayCheckoutSession,
   formatSasPayPhone,
   initiateSasPayPayment,
   type SasPayOperator,
+  type SasPayPayment,
 } from '@/lib/saspay';
 import { z } from 'zod';
 
@@ -191,21 +193,46 @@ export async function POST(request: NextRequest) {
     const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
     const returnUrl = appUrl ? `${appUrl}/payment/${booking.id}` : undefined;
 
-    let payment;
+    let payment: SasPayPayment;
+    let storedReference: string;
     try {
-      payment = await initiateSasPayPayment({
-        amount,
-        description: `LocEasy - ${booking.listing.title}`,
-        reference,
-        phone: formatSasPayPhone(phoneToUse),
-        operator: operatorToUse,
-        customer: {
-          email: booking.tenant.email,
-          firstName: booking.tenant.name.split(' ')[0] || 'Client',
-          lastName: booking.tenant.name.split(' ').slice(1).join(' ') || 'LocEasy',
-        },
-        returnUrl,
-      });
+      if (process.env.SASPAY_CHECKOUT_MODE === 'hosted') {
+        const session = await createSasPayCheckoutSession({
+          amount,
+          description: `LocEasy - ${booking.listing.title}`,
+          customer: {
+            email: booking.tenant.email,
+            name: booking.tenant.name,
+            phone: formatSasPayPhone(phoneToUse),
+          },
+          returnUrl,
+          metadata: { bookingId: booking.id, reference },
+          expiresAt,
+        });
+        storedReference = `cs_${session.id}`;
+        payment = {
+          id: storedReference,
+          status: 'pending',
+          checkoutUrl: session.checkoutUrl,
+          operator: operatorToUse,
+          message: 'Complétez le paiement sur la page sécurisée SasPay.',
+        };
+      } else {
+        payment = await initiateSasPayPayment({
+          amount,
+          description: `LocEasy - ${booking.listing.title}`,
+          reference,
+          phone: formatSasPayPhone(phoneToUse),
+          operator: operatorToUse,
+          customer: {
+            email: booking.tenant.email,
+            firstName: booking.tenant.name.split(' ')[0] || 'Client',
+            lastName: booking.tenant.name.split(' ').slice(1).join(' ') || 'LocEasy',
+          },
+          returnUrl,
+        });
+        storedReference = payment.id;
+      }
     } catch (error) {
       await db.paymentLink.updateMany({
         where: { id: paymentLinkId, feexpayId: reference, status: 'pending' },
@@ -223,18 +250,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Store SasPay's payment id so status polling and the webhook can find
-    // this payment. The local reference remains in metadata on SasPay's side.
+    // Store SasPay's payment id (or the hosted session id) so status polling
+    // and the webhook can find this payment. The local reference remains in
+    // metadata on SasPay's side.
     await db.paymentLink.updateMany({
       where: { id: paymentLinkId, status: 'pending' },
-      data: { status: payment.status === 'failed' ? 'failed' : 'pending', feexpayId: payment.id },
+      data: {
+        status: payment.status === 'failed' ? 'failed' : 'pending',
+        feexpayId: storedReference,
+      },
     });
 
     return NextResponse.json({
       paymentLinkId,
       amount,
       currency: 'XOF',
-      reference: payment.id,
+      reference: storedReference,
       status: payment.status,
       operator: payment.operator,
       checkoutUrl: payment.checkoutUrl,

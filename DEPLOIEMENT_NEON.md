@@ -84,6 +84,7 @@ Ces valeurs sont à renseigner dans le projet Vercel **API**.
 | `PAYMENT_MODE` | `saspay` (ou `kagopay`) |
 | `SASPAY_SECRET_KEY` | clé secrète SasPay (`sk_test_...` ou `sk_live_...`) |
 | `SASPAY_MODE` | `sandbox` ou `production` |
+| `SASPAY_CHECKOUT_MODE` | `hosted` (page SasPay, recommandé) ou `push` (demande directe) |
 | `SASPAY_WEBHOOK_SECRET` | secret de signature webhook SasPay |
 | `APP_URL` | URL publique du client (retour après paiement) |
 | `AWS_ACCESS_KEY_ID` | issu de `neon env pull` |
@@ -135,6 +136,18 @@ Le endpoint vérifie la signature HMAC SHA-256
 (`X-Webhook-Signature` sur `timestamp.corps brut`) et refuse les requêtes de
 plus de 5 minutes. Le paiement est aussi confirmé par polling du statut : même
 si le webhook n'arrive pas, le client peut vérifier le paiement manuellement.
+
+### Mode de paiement
+
+`SASPAY_CHECKOUT_MODE=hosted` (recommandé au Togo) redirige le client vers la
+page de paiement SasPay, où il choisit lui-même son réseau (T-Money ou Moov) et
+saisit son numéro. Cela évite les échecs liés à la portabilité des numéros.
+
+`SASPAY_CHECKOUT_MODE=push` envoie directement la demande sur le téléphone ;
+c'est plus rapide, mais l'opérateur doit être choisi correctement.
+
+Dans les deux cas, le paiement est confirmé par le webhook et/ou par polling du
+statut avant de valider la réservation.
 
 ### Ancien fournisseur KagoPay
 
