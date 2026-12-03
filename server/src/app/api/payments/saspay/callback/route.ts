@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (event === 'transaction.success' || data.status === 'SUCCESS') {
-      const receivedAmount = Number(data.amount ?? data.net_amount);
+      const receivedAmount = Number(data.amount);
       if (!Number.isFinite(receivedAmount) || receivedAmount !== paymentLink.amount) {
         return NextResponse.json({ error: 'Payment amount mismatch' }, { status: 409 });
       }

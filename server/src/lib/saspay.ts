@@ -13,7 +13,7 @@
 
 import { createHmac, timingSafeEqual } from 'crypto';
 
-const SASPAY_API_KEY = process.env.SASPAY_SECRET_KEY;
+const SASPAY_API_KEY = process.env.SASPAY_SECRET_KEY || process.env.SASPAY_API_KEY;
 
 function baseUrl(): string {
   if (process.env.SASPAY_BASE_URL) {
@@ -187,11 +187,9 @@ export async function checkSasPayStatus(paymentId: string): Promise<SasPayPaymen
     operator: normalizeOperator(data.network),
     message: data.message,
     amount:
-      data.amount !== undefined
+      data.amount !== undefined && Number.isFinite(Number(data.amount))
         ? Number(data.amount)
-        : data.net_amount !== undefined
-          ? Number(data.net_amount)
-          : undefined,
+        : undefined,
     phone: data.msisdn,
   };
 }
