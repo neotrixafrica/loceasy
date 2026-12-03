@@ -12,13 +12,31 @@ interface SasPayWebhookData {
   msisdn?: string;
 }
 
+export async function GET() {
+  return NextResponse.json({ ok: true, provider: 'saspay' });
+}
+
+export async function HEAD() {
+  return new Response(null, { status: 200 });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
+    const secret = process.env.SASPAY_WEBHOOK_SECRET;
+
+    // Before the signing secret is configured, acknowledge the dashboard's
+    // URL validation and ignore every event. Processing unsigned events would
+    // let anyone mark a booking as paid.
+    if (!secret) {
+      return NextResponse.json({ received: true, configured: false });
+    }
+
     const valid = verifySasPayWebhook(
       rawBody,
       request.headers.get('x-webhook-signature'),
-      request.headers.get('x-webhook-timestamp')
+      request.headers.get('x-webhook-timestamp'),
+      secret
     );
     if (!valid) {
       return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
