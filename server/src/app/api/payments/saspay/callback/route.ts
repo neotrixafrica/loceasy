@@ -42,11 +42,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
     }
 
-    const payload = JSON.parse(rawBody) as {
-      event?: string;
-      data?: SasPayWebhookData;
-    };
+    let payload: { event?: string; data?: SasPayWebhookData };
+    try {
+      payload = JSON.parse(rawBody) as { event?: string; data?: SasPayWebhookData };
+    } catch {
+      return NextResponse.json({ received: true, ignored: true });
+    }
     const event = payload.event || '';
+
+    // SasPay's dashboard URL check and test event do not always carry a
+    // payment id. Acknowledge them without touching any payment.
+    if (event === 'webhook.test' || !event) {
+      return NextResponse.json({ received: true, test: true });
+    }
+
     const data = payload.data;
     if (!data?.id) {
       return NextResponse.json({ error: 'Missing payment id' }, { status: 400 });
