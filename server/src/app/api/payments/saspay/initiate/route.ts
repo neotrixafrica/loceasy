@@ -122,6 +122,12 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: 'Booking amount is invalid' }, { status: 400 });
     }
+    if (amount < 200) {
+      return NextResponse.json(
+        { error: 'Le montant minimum de paiement est de 200 FCFA.' },
+        { status: 400 }
+      );
+    }
 
     const reference = `LOC-${bookingId}-${Date.now()}`;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
